@@ -47,9 +47,9 @@ Transaksi terbaru: ${JSON.stringify((txs || []).slice(0, 40))}`;
     parts: [{ text: item.content }],
   }));
   const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
-  let r;
-  try {
-    r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+  const fallbackModel = process.env.GEMINI_FALLBACK_MODEL || 'gemini-flash-lite-latest';
+  const generate = async (modelName) => {
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`, {
       method: 'POST',
       headers: { 'x-goog-api-key': process.env.GEMINI_API_KEY, 'content-type': 'application/json' },
       body: JSON.stringify({
@@ -58,25 +58,42 @@ Transaksi terbaru: ${JSON.stringify((txs || []).slice(0, 40))}`;
         generationConfig: { maxOutputTokens: 800 },
       }),
     });
+    let data;
+    try {
+      data = await response.json();
+    } catch {
+      return { response, data: null, invalidJson: true };
+    }
+    return { response, data, invalidJson: false };
+  };
+
+  let result;
+  try {
+    result = await generate(model);
+    if (result.response.status === 503 && fallbackModel !== model) {
+      console.warn(`Gemini model ${model} is overloaded; trying fallback model ${fallbackModel}.`);
+      result = await generate(fallbackModel);
+    }
   } catch (error) {
     console.error('Gemini request failed:', error.message);
     return Response.json({ error: 'Tidak dapat terhubung ke Gemini. Periksa koneksi server lalu coba lagi.' }, { status: 502 });
   }
 
-  let d;
-  try {
-    d = await r.json();
-  } catch (error) {
-    console.error('Gemini returned invalid JSON:', error.message);
+  const { response: r, data: d, invalidJson } = result;
+  if (invalidJson) {
+    console.error(`Gemini model response was invalid JSON (HTTP ${r.status}).`);
     return Response.json({ error: `Respons Gemini tidak valid (HTTP ${r.status}).` }, { status: 502 });
   }
   if (!r.ok) {
-    const detail = d.error?.message || 'Permintaan ke Gemini ditolak.';
+    if (r.status === 503) {
+      return Response.json({ error: 'Gemini sedang sibuk, termasuk model cadangan. Coba lagi beberapa saat.' }, { status: 503 });
+    }
+    const detail = d?.error?.message || 'Permintaan ke Gemini ditolak.';
     return Response.json({ error: `Gemini gagal (HTTP ${r.status}): ${detail}` }, { status: 502 });
   }
-  const reply = d.candidates?.[0]?.content?.parts?.map((c) => c.text || '').join('');
+  const reply = d?.candidates?.[0]?.content?.parts?.map((c) => c.text || '').join('');
   if (!reply) {
-    const detail = d.error?.message || d.promptFeedback?.blockReason || 'AI sedang tidak tersedia.';
+    const detail = d?.error?.message || d?.promptFeedback?.blockReason || 'AI sedang tidak tersedia.';
     return Response.json({ error: detail }, { status: 502 });
   }
 

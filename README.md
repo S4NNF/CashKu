@@ -11,7 +11,7 @@ Pencatat keuangan + agen AI. Stack: Next.js, Supabase (Postgres + Auth + RLS), G
 1. Push folder ini ke GitHub.
 2. vercel.com > Add New Project > pilih repo.
 3. Isi Environment Variables yang sama dengan `.env.example`, lalu Deploy.
-4. Di Supabase > Authentication > URL Configuration, isi Site URL dengan domain Vercel kamu.
+4. Di Supabase > Authentication > URL Configuration, isi Site URL dengan domain Vercel kamu dan tambahkan URL lokal yang dipakai (`http://localhost:3000/**` atau `http://localhost:3001/**`) ke Redirect URLs. Link konfirmasi memakai origin halaman pendaftaran.
 
 ## Keamanan
 - Authentication: Supabase Auth (email + kata sandi).

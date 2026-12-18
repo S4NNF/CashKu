@@ -25,11 +25,14 @@ function Auth() {
         : await supabase.auth.signUp({
           email,
           password: pw,
-          options: { data: { username: username.trim() } },
+          options: {
+            data: { username: username.trim() },
+            emailRedirectTo: window.location.origin,
+          },
         });
       const { error, data } = result;
       if (error) setErr(error.message);
-      else if (mode === 'daftar' && !data.session) setInfo('Cek email kamu untuk konfirmasi, lalu masuk.');
+      else if (mode === 'daftar' && !data.session) setInfo('Pendaftaran berhasil dibuat.');
     } catch (error) {
       setErr(error.message || 'Tidak dapat terhubung. Periksa koneksi internet lalu coba lagi.');
     } finally {
