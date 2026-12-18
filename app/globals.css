@@ -49,16 +49,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .wrap { max-width: 1160px; margin: 0 auto; padding: 28px 28px 44px; }
 .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
 .logo { display: flex; align-items: center; gap: 10px; font-size: 1.42rem; font-weight: 800; letter-spacing: -.04em; }
-.logo-mark {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 13px;
-  background: linear-gradient(145deg, #45454b, #171719);
-  color: #fff;
-  box-shadow: 0 7px 15px rgba(0, 0, 0, .35);
-}
+.logo img { width: 38px; height: 38px; border-radius: 11px; box-shadow: 0 7px 15px rgba(0, 0, 0, .35); }
 .ghost { background: #19191c; color: var(--mute); border: 1px solid var(--line); font-weight: 600; }
 .ghost:hover { background: #242427; color: var(--ink); }
 

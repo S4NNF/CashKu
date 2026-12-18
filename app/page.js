@@ -50,7 +50,7 @@ function Auth() {
         <span className="auth-bubble bubble-six" />
       </div>
       <form className="card auth" onSubmit={submit}>
-        <div className="logo"><span className="logo-mark">C</span>Cashku</div>
+        <div className="logo"><img src="/cashku-icon.svg" alt="" /><span>Cashku</span></div>
         <div className="auth-copy">
           <span className="eyebrow">KEUANGAN LEBIH TERATUR</span>
           <h1>{mode === 'login' ? 'Selamat datang di Cashku' : 'Mulai langkah barumu'}</h1>
@@ -198,7 +198,7 @@ function Dashboard({ session }) {
   return (
     <div className="wrap">
       <div className="top">
-        <div className="logo"><span className="logo-mark">C</span>Cashku</div>
+        <div className="logo"><img src="/cashku-icon.svg" alt="" /><span>Cashku</span></div>
         <button className="ghost" onClick={() => supabase.auth.signOut()}>Keluar ({session.user.email})</button>
       </div>
       <section className="welcome">

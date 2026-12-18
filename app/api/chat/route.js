@@ -24,12 +24,22 @@ export async function POST(req) {
   const { message } = await req.json();
   if (!message || message.length > 2000) return Response.json({ error: 'Pesan tidak valid.' }, { status: 400 });
 
-  const { data: txs, error: txError } = await db.from('transactions').select('type,amount,category,note,created_at').order('created_at', { ascending: false }).limit(100);
+  const [transactionsResult, historyResult] = await Promise.all([
+    db.from('transactions')
+      .select('type,amount,category,note,created_at')
+      .order('created_at', { ascending: false })
+      .limit(30),
+    db.from('chat_messages')
+      .select('role,content')
+      .order('created_at', { ascending: false })
+      .limit(6),
+  ]);
+  const { data: txs, error: txError } = transactionsResult;
   if (txError) {
     console.error('Chat transaction query failed:', txError.message);
     return Response.json({ error: `Gagal membaca transaksi: ${txError.message}` }, { status: 500 });
   }
-  const { data: hist, error: historyError } = await db.from('chat_messages').select('role,content').order('created_at', { ascending: false }).limit(10);
+  const { data: hist, error: historyError } = historyResult;
   if (historyError) {
     console.error('Chat history query failed:', historyError.message);
     return Response.json({ error: `Gagal membaca riwayat chat: ${historyError.message}` }, { status: 500 });
@@ -37,10 +47,10 @@ export async function POST(req) {
 
   const income = (txs || []).filter((t) => t.type === 'income').reduce((s, t) => s + +t.amount, 0);
   const spent = (txs || []).filter((t) => t.type === 'expense').reduce((s, t) => s + +t.amount, 0);
-  const system = `Kamu adalah teman bicara dan penasihat keuangan pribadi yang ramah dalam aplikasi Cashku. Jawab dalam bahasa Indonesia yang santai, singkat, dan jujur.
-Saat user bertanya apakah suatu pengeluaran rugi atau tidak, beri verdict jelas (Layak / Pikir lagi / Sebaiknya jangan), alasan berdasarkan data di bawah, dan alternatif. Boleh juga mengobrol soal topik lain. Kamu bukan penasihat keuangan berlisensi; untuk keputusan besar sarankan konsultasi profesional.
+  const system = `Kamu adalah Cashku AI, teman bicara keuangan yang ramah. Jawab dalam bahasa Indonesia yang santai dan langsung ke inti, maksimal 3-5 kalimat.
+Untuk pertanyaan keputusan belanja, beri verdict jelas (Layak / Pikir lagi / Sebaiknya jangan), alasan singkat berdasarkan data, dan satu alternatif. Boleh mengobrol soal topik lain. Kamu bukan penasihat keuangan berlisensi; untuk keputusan besar sarankan konsultasi profesional.
 Data user (Rupiah): total pemasukan ${income}, total pengeluaran ${spent}, saldo ${income - spent}.
-Transaksi terbaru: ${JSON.stringify((txs || []).slice(0, 40))}`;
+Transaksi terbaru: ${JSON.stringify((txs || []).slice(0, 15))}`;
 
   const history = (hist || []).reverse().map((item) => ({
     role: item.role === 'assistant' ? 'model' : 'user',
@@ -55,7 +65,7 @@ Transaksi terbaru: ${JSON.stringify((txs || []).slice(0, 40))}`;
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
         contents: [...history, { role: 'user', parts: [{ text: message }] }],
-        generationConfig: { maxOutputTokens: 800 },
+        generationConfig: { maxOutputTokens: 400 },
       }),
     });
     let data;
@@ -87,6 +97,11 @@ Transaksi terbaru: ${JSON.stringify((txs || []).slice(0, 40))}`;
   if (!r.ok) {
     if (r.status === 503) {
       return Response.json({ error: 'Gemini sedang sibuk, termasuk model cadangan. Coba lagi beberapa saat.' }, { status: 503 });
+    }
+    if (r.status === 429) {
+      return Response.json({
+        error: 'Kuota Gemini hari ini sudah habis. Coba lagi setelah kuota direset atau aktifkan billing/naikkan batas penggunaan di Google AI Studio.',
+      }, { status: 429 });
     }
     const detail = d?.error?.message || 'Permintaan ke Gemini ditolak.';
     return Response.json({ error: `Gemini gagal (HTTP ${r.status}): ${detail}` }, { status: 502 });
